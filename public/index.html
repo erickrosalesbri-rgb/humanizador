@@ -1141,10 +1141,31 @@ if($('renewUserBtn')) $('renewUserBtn').addEventListener('click', function(){
 });
 
 if($('genKeyBtn')) $('genKeyBtn').addEventListener('click', function(){
-  var user = $('newKeyUser').value.trim(); var role = $('newKeyRole').value; var credits = parseInt($('newKeyCredits').value,10) || 0; var d = $('newKeyDuration').value;
-  if(!user){ toast('Pon usuario destino','err'); return; } var users = LS.get('ax_users',{}); if(users[user]){ toast('Ese usuario ya existe','err'); return; }
-  var ms = d==='1h'?3600000 : d==='2h'?7200000 : d==='4h'?14400000 : d==='1d'?86400000 : 86400000*30; var key = 'ERB-' + Math.random().toString(36).slice(2,6).toUpperCase() + '-' + Math.random().toString(36).slice(2,6).toUpperCase(); var exp = Date.now() + ms;
-  users[user] = { user:user, pass:key, role:role, created:Date.now(), expires:exp, isKeyAccount:true, credits:credits }; LS.set('ax_users', users); var keys = LS.get('ax_keys',{}); keys[key] = { user:user, role:role, expires:exp, credits:credits, used:false }; LS.set('ax_keys', keys); $('genKeyOut').classList.remove('hidden'); $('genKeyVal').textContent = key; renderKeys(); toast('Clave generada ✓');
+  var user = $('newKeyUser').value.trim(); 
+  var role = $('newKeyRole').value; 
+  var credits = parseInt($('newKeyCredits').value,10) || 0; 
+  var d = $('newKeyDuration').value;
+  
+  if(!user){ toast('Pon usuario destino','err'); return; }
+
+  fetch(API+'/admin_create_key', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ user: user, role: role, credits: credits, duration: d })
+  })
+  .then(r => r.json())
+  .then(res => {
+    if(res.error){ toast(res.error, 'err'); return; }
+    $('genKeyOut').classList.remove('hidden'); 
+    $('genKeyVal').textContent = res.key; 
+    toast('Clave generada ✓');
+    
+    var keys = LS.get('ax_keys',{});
+    keys[res.key] = { user: user, role: role, expires: res.expires, credits: credits, used: false };
+    LS.set('ax_keys', keys);
+    renderKeys();
+  })
+  .catch(() => toast('Error de conexión', 'err'));
 });
 
 function renderKeys(){
