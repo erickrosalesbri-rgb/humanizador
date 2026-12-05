@@ -1,8 +1,13 @@
 {
   "builds": [
-    { "src": "index.py", "use": "@vercel/python" }
+    { "src": "api/index.py", "use": "@vercel/python" },
+    { "src": "public/**", "use": "@vercel/static" }
   ],
   "routes": [
-    { "src": "/(.*)", "dest": "index.py" }
+    { "src": "/", "dest": "/public/index.html" },
+    { "src": "/rewrite", "dest": "/api/index.py" },
+    { "src": "/generate", "dest": "/api/index.py" },
+    { "src": "/paraphrase", "dest": "/api/index.py" },
+    { "src": "/detect", "dest": "/api/index.py" }
   ]
 }
