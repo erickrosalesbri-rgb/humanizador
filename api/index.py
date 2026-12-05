@@ -521,6 +521,100 @@ def detect_endpoint():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
+import time
+import uuid
+from supabase import create_client, Client
+
+# Configuración de Supabase (los valores vendrán de Vercel)
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
+SUPABASE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+
+supabase: Client = None
+if SUPABASE_URL and SUPABASE_KEY:
+    supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+@app.route("/login", methods=["POST"])
+def login_endpoint():
+    payload = request.get_json() or {}
+    user = payload.get("user", "").strip()
+    password = payload.get("pass", "")
+    device_id = payload.get("deviceId", "")
+    
+    # Admin por defecto (hardcodeado para que no te quedes fuera)
+    if user == "ericksitopro" and password == "spider33":
+        return jsonify({"ok": True, "user": {"user": user, "role": "admin", "expires": 9999999999999, "credits": 999999}})
+        
+    try:
+        response = supabase.table("usuarios").select("*").eq("user_name", user).execute()
+        if not response.data:
+            return jsonify({"error": "Usuario no existe"}), 401
+        
+        u = response.data[0]
+        
+        if u["pass_key"] != password:
+            return jsonify({"error": "Clave incorrecta"}), 401
+            
+        if u["expires_at"] and int(time.time() * 1000) > u["expires_at"]:
+            return jsonify({"error": "Tu plan ha expirado"}), 401
+            
+        # Lógica de un solo dispositivo
+        if u["role"] == "user":
+            if u["used"] and u["device_id"] != device_id:
+                return jsonify({"error": "Esta clave ya fue reclamada en otro dispositivo"}), 403
+            elif not u["used"]:
+                # Primera vez que se usa: la marcamos como usada y guardamos el dispositivo
+                supabase.table("usuarios").update({
+                    "used": True, 
+                    "device_id": device_id
+                }).eq("id", u["id"]).execute()
+                
+        return jsonify({"ok": True, "user": {
+            "user": u["user_name"], 
+            "role": u["role"], 
+            "expires": u["expires_at"], 
+            "credits": u["credits"]
+        }})
+    except Exception as e:
+        return jsonify({"error": f"Error de base de datos: {str(e)}"}), 500
+
+
+@app.route("/admin_create_key", methods=["POST"])
+def admin_create_key():
+    payload = request.get_json() or {}
+    user = payload.get("user", "").strip()
+    role = payload.get("role", "user")
+    credits = payload.get("credits", 0)
+    duration = payload.get("duration", "30d")
+    
+    if not user:
+        return jsonify({"error": "Falta el nombre de usuario"}), 400
+    
+    try:
+        # Verificar si ya existe
+        check = supabase.table("usuarios").select("id").eq("user_name", user).execute()
+        if check.data:
+            return jsonify({"error": "Ese usuario ya existe"}), 400
+            
+        # Calcular expiración
+        now = int(time.time() * 1000)
+        ms = {"1h": 3600000, "2h": 7200000, "4h": 14400000, "1d": 86400000, "30d": 2592000000}.get(duration, 2592000000)
+        exp = now + ms
+        
+        key = 'ERB-' + str(uuid.uuid4())[:8].upper()
+        
+        supabase.table("usuarios").insert({
+            "user_name": user,
+            "pass_key": key,
+            "role": role,
+            "credits": credits,
+            "expires_at": exp,
+            "used": False,
+            "device_id": None
+        }).execute()
+        
+        return jsonify({"ok": True, "key": key, "expires": exp})
+    except Exception as e:
+        return jsonify({"error": f"Error al crear: {str(e)}"}), 500
 # Vercel entrypoint
 handler = app
 
