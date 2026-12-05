@@ -905,32 +905,29 @@ function doLogin(){
   var user = $('loginUser').value.trim();
   var pass = $('loginPass').value;
   if(!user || !pass){ toast('Rellena usuario y clave','err'); return; }
-  var users = LS.get('ax_users',{});
-  var u = users[user];
-  if(!u){ toast('Usuario no existe','err'); return; }
-  if(u.pass !== pass){ toast('Clave incorrecta','err'); return; }
-  if(u.expires && Date.now() > u.expires){ toast('Tu plan ha expirado','err'); return; }
-  if(u.role==='user' && u.deviceId && u.deviceId !== deviceId){ toast('Esta clave ya fue reclamada','err'); return; }
-  if(u.role==='user' && !u.deviceId){ u.deviceId = deviceId; users[user]=u; LS.set('ax_users',users); }
-  if(u.role==='admin'){ delete u.deviceId; LS.set('ax_users',users); }
-  LS.set('ax_session',{ user:user, expires:u.expires });
-  enterApp(u);
-  toast('Bienvenido, ' + user);
+  
+  $('loginBtn').textContent = 'Verificando...';
+  
+  fetch(API+'/login', {
+    method: 'POST', 
+    headers: {'Content-Type':'application/json'}, 
+    body: JSON.stringify({ user: user, pass: pass, deviceId: deviceId })
+  })
+  .then(r => r.json())
+  .then(d => {
+    $('loginBtn').textContent = 'Entrar';
+    if(d.error){ toast(d.error, 'err'); return; }
+    
+    var u = d.user;
+    LS.set('ax_session',{ user: u.user, expires: u.expires });
+    enterApp(u);
+    toast('Bienvenido, ' + u.user);
+  })
+  .catch(() => {
+    $('loginBtn').textContent = 'Entrar';
+    toast('Error de conexión', 'err');
+  });
 }
-if($('loginBtn')) $('loginBtn').addEventListener('click', function(e){ e.preventDefault(); doLogin(); });
-if($('loginPass')) $('loginPass').addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); doLogin(); } });
-if($('loginUser')) $('loginUser').addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); $('loginPass').focus(); } });
-if($('resetBtn')) $('resetBtn').addEventListener('click', function(){
-  if(!confirm('¿Borrar usuarios, claves y sesión guardados? Se restaurará el admin por defecto.')) return;
-  localStorage.removeItem('ax_users'); localStorage.removeItem('ax_session'); localStorage.removeItem('ax_keys'); location.reload();
-});
-if($('logoutBtn')) $('logoutBtn').addEventListener('click', function(){
-  LS.del('ax_session'); $('loginScreen').classList.remove('hidden'); $('app').classList.add('hidden'); currentUser = null; toast('Sesión cerrada');
-});
-if($('clearAllDataBtn')) $('clearAllDataBtn').addEventListener('click', function(){
-  if(!confirm('¿Borrar todos los datos locales? Se restaurará el admin por defecto.')) return;
-  localStorage.clear(); location.reload();
-});
 
 function enterApp(u){
   currentUser = u;
