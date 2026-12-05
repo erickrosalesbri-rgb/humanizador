@@ -37,7 +37,7 @@ import urllib.error
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
 GROQ_MODEL = "openai/gpt-oss-120b"
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-HTML_FILE = Path(__file__).parent.parent / "public" / "index4.html"
+HTML_FILE = Path(__file__).parent.parent / "public" / "index.html"
 
 # ── NLTK BOOTSTRAP ───────────────────────────────────────
 for _p, _pkg in [("tokenizers/punkt", "punkt"), ("corpora/stopwords", "stopwords")]:
