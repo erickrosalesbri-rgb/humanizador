@@ -323,7 +323,7 @@ mark.word-changed {
 </style>
 </head>
 
-<body>
+  <body>
 
 <!-- ============ LOGIN ============ -->
 <div id="loginScreen">
@@ -702,7 +702,7 @@ mark.word-changed {
   </main>
 </div>
 
-  <script>
+    <script>
 (function(){
 'use strict';
 
@@ -725,16 +725,6 @@ var LS = {
 };
 var deviceId = LS.get('ax_device_id');
 if(!deviceId){ deviceId = Math.random().toString(36).slice(2); LS.set('ax_device_id', deviceId); }
-
-(function(){
-  var users = LS.get('ax_users',{});
-  var a = users['ericksitopro'] || {};
-  users['ericksitopro'] = {
-    user:'ericksitopro', pass:'spider33', role:'admin',
-    created: a.created||Date.now(), expires:9999999999999, credits:999999
-  };
-  LS.set('ax_users', users);
-})();
 
 var currentUser = null;
 var COSTOS = { rewriteLow:1, rewriteMid:1, rewriteHigh:2, generate:3, ghostmode:1, detect:2, paraLow:1, paraMid:1, paraHigh:1 };
@@ -860,9 +850,6 @@ function descontarCreditos(c){
   if(!currentUser) return false;
   if(currentUser.role==='admin') return true;
   if(currentUser.credits >= c){
-    var u = LS.get('ax_users',{});
-    u[currentUser.user].credits -= c;
-    LS.set('ax_users', u);
     currentUser.credits -= c;
     updateCreditsUI();
     return true;
@@ -928,6 +915,20 @@ function doLogin(){
     toast('Error de conexión', 'err');
   });
 }
+if($('loginBtn')) $('loginBtn').addEventListener('click', function(e){ e.preventDefault(); doLogin(); });
+if($('loginPass')) $('loginPass').addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); doLogin(); } });
+if($('loginUser')) $('loginUser').addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); $('loginPass').focus(); } });
+if($('resetBtn')) $('resetBtn').addEventListener('click', function(){
+  if(!confirm('¿Borrar usuarios, claves y sesión guardados? Se restaurará el admin por defecto.')) return;
+  localStorage.removeItem('ax_users'); localStorage.removeItem('ax_session'); localStorage.removeItem('ax_keys'); location.reload();
+});
+if($('logoutBtn')) $('logoutBtn').addEventListener('click', function(){
+  LS.del('ax_session'); $('loginScreen').classList.remove('hidden'); $('app').classList.add('hidden'); currentUser = null; toast('Sesión cerrada');
+});
+if($('clearAllDataBtn')) $('clearAllDataBtn').addEventListener('click', function(){
+  if(!confirm('¿Borrar todos los datos locales? Se restaurará el admin por defecto.')) return;
+  localStorage.clear(); location.reload();
+});
 
 function enterApp(u){
   currentUser = u;
@@ -1182,8 +1183,16 @@ if($('copyKeyBtn')) $('copyKeyBtn').addEventListener('click', function(){ var k 
 (function(){
   var s = LS.get('ax_session', null); if(!s) return;
   if(Date.now() > s.expires){ LS.del('ax_session'); return; }
-  var u = LS.get('ax_users',{})[s.user]; if(!u) return;
-  enterApp(u);
+  
+  // Intentar restaurar sesión pidiendo los datos al servidor
+  fetch(API+'/login', {
+    method: 'POST', 
+    headers: {'Content-Type':'application/json'}, 
+    body: JSON.stringify({ user: s.user, pass: 'RESTORE', deviceId: deviceId })
+  }).then(r => r.json()).then(d => {
+    if(d.ok) enterApp(d.user);
+    else LS.del('ax_session');
+  }).catch(() => LS.del('ax_session'));
 })();
 
 console.log('[ERB] Script cargado correctamente');
