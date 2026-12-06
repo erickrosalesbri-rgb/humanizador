@@ -39,10 +39,7 @@ GROQ_MODEL = "openai/gpt-oss-120b"
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 HTML_FILE = Path(__file__).parent.parent / "public" / "index.html"
 
-# ── NLTK BOOTSTRAP ───────────────────────────────────────
-for _p, _pkg in [("tokenizers/punkt", "punkt"), ("corpora/stopwords", "stopwords")]:
-    try: nltk.data.find(_p)
-    except LookupError: nltk.download(_pkg, quiet=True)
+# ── NLTK BOOTSTRAP ──────────────────────────────────────
 
 # ── CONEXIÓN CON GROQ ────────────────────────────────────
 def call_groq(system_prompt, user_prompt, temperature=0.9):
