@@ -1,5 +1,11 @@
 {
   "rewrites": [
-    { "source": "/(.*)", "destination": "/api/index.py" }
+    { "source": "/api/index.py", "destination": "/api/index.py" },
+    { "source": "/login", "destination": "/api/index.py" },
+    { "source": "/admin_create_key", "destination": "/api/index.py" },
+    { "source": "/rewrite", "destination": "/api/index.py" },
+    { "source": "/generate", "destination": "/api/index.py" },
+    { "source": "/paraphrase", "destination": "/api/index.py" },
+    { "source": "/detect", "destination": "/api/index.py" }
   ]
 }
